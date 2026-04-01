@@ -173,6 +173,57 @@ class EnterpriseVerificationSystem:
 
     def _upload_verification_result(self):
         """上传核查结果"""
+        self._show_template_dialog()
+
+    def _show_template_dialog(self):
+        """显示模板下载对话框"""
+        dialog = tk.Toplevel(self.root)
+        dialog.title("上传核查结果")
+        dialog.geometry("400x200")
+        dialog.transient(self.root)
+        dialog.grab_set()
+
+        # 居中显示
+        dialog.update_idletasks()
+        x = (dialog.winfo_screenwidth() // 2) - (dialog.winfo_width() // 2)
+        y = (dialog.winfo_screenheight() // 2) - (dialog.winfo_height() // 2)
+        dialog.geometry(f"+{x}+{y}")
+
+        # 提示信息
+        ttk.Label(dialog, text="请先下载模板，按要求填写后再上传",
+                 font=("Arial", 11)).pack(pady=20)
+        ttk.Label(dialog, text="必需字段：单位名称、是否专业相关、校招时间/方式、合作形式",
+                 foreground="red").pack(pady=5)
+
+        # 按钮框架
+        btn_frame = ttk.Frame(dialog)
+        btn_frame.pack(pady=20)
+
+        ttk.Button(btn_frame, text="下载模板",
+                  command=lambda: self._download_template(dialog)).pack(side=tk.LEFT, padx=10)
+        ttk.Button(btn_frame, text="选择文件上传",
+                  command=lambda: self._select_and_upload(dialog)).pack(side=tk.LEFT, padx=10)
+        ttk.Button(btn_frame, text="取消",
+                  command=dialog.destroy).pack(side=tk.LEFT, padx=10)
+
+    def _download_template(self, dialog):
+        """下载核查结果模板"""
+        try:
+            save_path = filedialog.asksaveasfilename(
+                defaultextension=".xlsx",
+                filetypes=[("Excel files", "*.xlsx")],
+                initialfile="核查结果模板.xlsx")
+
+            if save_path:
+                template_df = pd.DataFrame(columns=['单位名称', '是否专业相关', '校招时间/方式', '合作形式'])
+                template_df.to_excel(save_path, index=False)
+                messagebox.showinfo("成功", "模板下载成功！")
+        except Exception as e:
+            messagebox.showerror("错误", f"模板下载失败: {str(e)}")
+
+    def _select_and_upload(self, dialog):
+        """选择文件并上传"""
+        dialog.destroy()
         file_path = filedialog.askopenfilename(
             filetypes=[("Excel files", "*.xlsx *.xls")])
         if not file_path:
@@ -182,22 +233,22 @@ class EnterpriseVerificationSystem:
             try:
                 self.status_var.set("正在处理核查结果...")
                 self.progress_var.set(30)
-                
+
                 df, abnormal_count, removed_count = self.data_processor.process_verification_result(file_path)
-                
+
                 self.progress_var.set(90)
                 self.table_view.update_data(df, self.data_processor.format_college_distribution)
-                
+
                 if abnormal_count > 0:
                     self.status_var.set(f"成功移除 {removed_count} 家异常企业")
-                    messagebox.showinfo("成功", 
+                    messagebox.showinfo("成功",
                         f"处理完成\n"
                         f"共发现 {abnormal_count} 家异常企业\n"
                         f"成功移除 {removed_count} 家企业")
                 else:
                     self.status_var.set("未发现异常企业")
                     messagebox.showinfo("提示", "未发现异常企业")
-                
+
             except Exception as e:
                 self.status_var.set(f"处理失败: {str(e)}")
                 messagebox.showerror("错误", f"处理失败: {str(e)}")
